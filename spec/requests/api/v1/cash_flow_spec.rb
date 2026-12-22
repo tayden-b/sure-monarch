@@ -66,4 +66,39 @@ RSpec.describe 'API V1 Cash Flow', type: :request do
       end
     end
   end
+
+  path '/api/v1/cash_flow/transactions' do
+    get 'List the transactions behind parts of the Sankey graph' do
+      tags 'Cash Flow'
+      description 'Selected by the same rules as the graph totals, newest first. Category ids match exactly: a parent does not include its children.'
+      parameter name: :start_date, in: :query, required: true, schema: { type: :string, format: :date }
+      parameter name: :end_date, in: :query, required: true, schema: { type: :string, format: :date }
+      parameter name: :categories, in: :query, required: true, schema: { type: :string }, description: 'Category ids, uncategorized or invested, separated by commas.'
+      parameter name: :page, in: :query, required: false, schema: { type: :integer }
+      parameter name: :per_page, in: :query, required: false, schema: { type: :integer }
+      security [ { apiKeyAuth: [] } ]
+      produces 'application/json'
+
+      let(:start_date) { '2024-02-01' }
+      let(:end_date) { '2024-02-29' }
+      let(:categories) { 'uncategorized' }
+
+      response '200', 'transactions returned' do
+        schema '$ref' => '#/components/schemas/TransactionCollection'
+        run_test!
+      end
+
+      response '422', 'invalid query' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:categories) { 'invalid' }
+        run_test!
+      end
+
+      response '401', 'unauthorized' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:'X-Api-Key') { 'invalid-key' }
+        run_test!
+      end
+    end
+  end
 end

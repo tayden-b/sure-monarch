@@ -5609,6 +5609,63 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/cash_flow/transactions":
+    get:
+      summary: List the transactions behind parts of the Sankey graph
+      tags:
+      - Cash Flow
+      description: 'Selected by the same rules as the graph totals, newest first. Category
+        ids match exactly: a parent does not include its children.'
+      parameters:
+      - name: start_date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: end_date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: categories
+        in: query
+        required: true
+        description: Category ids, uncategorized or invested, separated by commas.
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: transactions returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TransactionCollection"
+        '422':
+          description: invalid query
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/categories":
     get:
       summary: List categories
