@@ -13,7 +13,7 @@ class OauthBasicTest < ActionDispatch::IntegrationTest
     get "/oauth/authorize?client_id=#{oauth_app.uid}&redirect_uri=#{CGI.escape(oauth_app.redirect_uri)}&response_type=code&scope=read"
 
     # Should redirect to login page when not authenticated
-    assert_redirected_to new_session_path
+    assert_redirected_to new_session_url(return_to: request.fullpath)
   end
 
   test "oauth authorization endpoint rejects a deactivated user's existing session" do
@@ -32,7 +32,7 @@ class OauthBasicTest < ActionDispatch::IntegrationTest
 
     get "/oauth/authorize?client_id=#{oauth_app.uid}&redirect_uri=#{CGI.escape(oauth_app.redirect_uri)}&response_type=code&scope=read"
 
-    assert_redirected_to new_session_path
+    assert_redirected_to new_session_url(return_to: request.fullpath)
     assert_not Session.exists?(id: session_record.id), "stale session should be destroyed, not just skipped"
   end
 

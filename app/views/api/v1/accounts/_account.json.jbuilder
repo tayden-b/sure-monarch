@@ -14,6 +14,9 @@ json.classification account.classification
 json.account_type account.accountable_type&.underscore
 json.subtype account.subtype
 json.status account.status
+json.include_in_net_worth account.include_in_net_worth
+json.linked account.linked?
+json.last_synced_at account.last_synced_at&.iso8601
 json.institution_name account.institution_name
 json.institution_domain account.institution_domain
 json.created_at account.created_at.iso8601

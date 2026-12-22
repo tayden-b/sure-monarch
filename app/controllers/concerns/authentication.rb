@@ -40,6 +40,14 @@ module Authentication
       nil
     end
 
+    # An app that sent a signed-out user to /oauth/authorize gets them back there
+    # once they have signed in. Every other sign-in keeps landing on the root.
+    def after_sign_in_path
+      return root_path unless session[:return_to].to_s.start_with?("#{oauth_authorization_path}?")
+
+      session.delete(:return_to)
+    end
+
     def create_session_for(user)
       return false unless user&.persisted?
 

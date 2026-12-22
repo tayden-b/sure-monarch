@@ -326,6 +326,39 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_not Session.exists?(user_id: @user.id)
   end
 
+  test "returns to the OAuth consent page after signing in" do
+    @user.sessions.destroy_all
+    authorize = "/oauth/authorize?client_id=abc&state=xyz"
+
+    get new_session_path(return_to: authorize)
+    post sessions_path, params: { email: @user.email, password: user_password_test }
+
+    assert_redirected_to authorize
+  end
+
+  test "returns to the OAuth consent page after the MFA step" do
+    @user.setup_mfa!
+    @user.enable_mfa!
+    @user.sessions.destroy_all
+    authorize = "/oauth/authorize?client_id=abc&state=xyz"
+
+    get new_session_path(return_to: authorize)
+    post sessions_path, params: { email: @user.email, password: user_password_test }
+    assert_redirected_to verify_mfa_path
+    post verify_mfa_path, params: { code: ROTP::TOTP.new(@user.reload.otp_secret, issuer: "Sure Finances").now }
+
+    assert_redirected_to authorize
+  end
+
+  test "ignores any other return path when signing in" do
+    [ "/accounts", "//evil.example/oauth/authorize?x", "https://evil.example/oauth/authorize?x" ].each do |path|
+      @user.sessions.destroy_all
+      get new_session_path(return_to: path)
+      post sessions_path, params: { email: @user.email, password: user_password_test }
+      assert_redirected_to root_path
+    end
+  end
+
   # OIDC Authentication Tests
   test "authenticates with existing OIDC identity" do
     oidc_identity = oidc_identities(:bob_google)

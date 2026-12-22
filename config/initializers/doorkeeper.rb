@@ -24,13 +24,13 @@ Doorkeeper.configure do
         else
           Rails.logger.warn("[AUTH] Rejected OAuth authorization for deactivated user_id=#{session_record.user_id}")
           session_record.destroy
-          redirect_to new_session_url
+          redirect_to new_session_url(return_to: request.fullpath)
         end
       else
-        redirect_to new_session_url
+        redirect_to new_session_url(return_to: request.fullpath)
       end
     else
-      redirect_to new_session_url
+      redirect_to new_session_url(return_to: request.fullpath)
     end
   end
 

@@ -24,7 +24,7 @@ class AutoSyncScheduler
     local_time = timezone.now.change(hour: hour, min: minute, sec: 0)
     utc_time = local_time.utc
 
-    cron = "#{utc_time.min} #{utc_time.hour} * * *"
+    cron = "#{utc_time.min} #{cron_hours(utc_time.hour)} * * *"
 
     job = Sidekiq::Cron::Job.create(
       name: JOB_NAME,
@@ -42,6 +42,16 @@ class AutoSyncScheduler
 
     Rails.logger.info("[AutoSyncScheduler] Created cron job with schedule: #{cron} (#{time_str} #{timezone_str})")
     job
+  end
+
+  # AUTO_SYNC_EVERY_HOURS repeats the daily sync through the day, counted from
+  # the configured time. Only divisors of 24 keep the gaps even across midnight,
+  # so anything else falls back to once a day.
+  def self.cron_hours(first_hour)
+    every = ENV["AUTO_SYNC_EVERY_HOURS"].to_i
+    return first_hour.to_s unless every.positive? && every < 24 && (24 % every).zero?
+
+    (0...24).step(every).map { |offset| (first_hour + offset) % 24 }.sort.join(",")
   end
 
   def self.remove_job

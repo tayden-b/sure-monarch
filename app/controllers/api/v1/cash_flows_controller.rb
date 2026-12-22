@@ -1,4 +1,6 @@
 class Api::V1::CashFlowsController < Api::V1::BaseController
+  include Api::V1::DateRangeable
+
   before_action -> { authorize_scope!(:read) }
 
   def show
@@ -31,6 +33,23 @@ class Api::V1::CashFlowsController < Api::V1::BaseController
     else
       render json: IncomeStatement::CashFlow.new(statement, month: month, as_of: today, include_sankey: params[:include] == "sankey")
     end
+  end
+
+  # GET /api/v1/cash_flow/merchants?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD
+  # Spending grouped by merchant, largest first.
+  def merchants
+    period = custom_period_from_params
+    return unless period
+
+    response.headers["Cache-Control"] = "private, no-store"
+    family = current_resource_owner.family
+    totals = IncomeStatement.new(family, user: current_resource_owner).merchant_totals(period: period)
+
+    render json: {
+      currency: family.currency,
+      period: { start_date: period.start_date.iso8601, end_date: period.end_date.iso8601 },
+      merchants: totals.map { |row| { name: row.merchant_name, total: row.total.to_d.to_s("F"), transactions_count: row.transactions_count } }
+    }
   end
 
   private
