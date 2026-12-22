@@ -19,6 +19,12 @@ process_financekit_inbox:
   queue: "high_priority"
   description: "Applies durable FinanceKit publisher batches and retries downstream work"
 
+refresh_market_quotes:
+  cron: "5,35 13-22 * * 1-5" # every half hour from before the US open until after the close, in summer and winter time
+  class: "RefreshMarketQuotesJob"
+  queue: "scheduled"
+  description: "Fetches prices for the fixed market watchlist"
+
 run_security_health_checks:
   cron: "0 2 * * 1-5" # 2:00 AM EST / 3:00 AM EDT (NY time) Monday through Friday
   class: "SecurityHealthCheckJob"

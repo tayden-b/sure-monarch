@@ -1645,6 +1645,7 @@ RSpec.configure do |config|
               amount: { type: :string },
               currency: { type: :string },
               cost_basis_source: { type: :string, nullable: true },
+              cost_basis_amount: { type: :string, nullable: true, description: 'Cost per share in the holding currency. Null when no provider, trade history or manual entry supports it' },
               account: { '$ref' => '#/components/schemas/Account' },
               security: {
                 type: :object,
@@ -1652,7 +1653,8 @@ RSpec.configure do |config|
                 properties: {
                   id: { type: :string, format: :uuid },
                   ticker: { type: :string },
-                  name: { type: :string, nullable: true }
+                  name: { type: :string, nullable: true },
+                  kind: { type: :string, enum: %w[standard cash] }
                 }
               },
               avg_cost: { type: :string, nullable: true },
@@ -1669,6 +1671,40 @@ RSpec.configure do |config|
                 items: { '$ref' => '#/components/schemas/Holding' }
               },
               pagination: { '$ref' => '#/components/schemas/Pagination' }
+            }
+          },
+          MarketQuote: {
+            type: :object,
+            required: %w[symbol name kind currency fetched_at closes],
+            properties: {
+              symbol: { type: :string },
+              name: { type: :string },
+              kind: { type: :string, enum: %w[fund index stock] },
+              currency: { type: :string, nullable: true },
+              fetched_at: { type: :string, format: :'date-time', nullable: true },
+              closes: {
+                type: :array,
+                description: 'Oldest first. Empty until prices have been fetched',
+                items: {
+                  type: :object,
+                  required: %w[date price],
+                  properties: {
+                    date: { type: :string, format: :date },
+                    price: { type: :string }
+                  }
+                }
+              }
+            }
+          },
+          MarketQuoteCollection: {
+            type: :object,
+            required: %w[source quotes],
+            properties: {
+              source: { type: :string },
+              quotes: {
+                type: :array,
+                items: { '$ref' => '#/components/schemas/MarketQuote' }
+              }
             }
           },
           Security: {

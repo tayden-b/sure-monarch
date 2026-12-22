@@ -325,4 +325,25 @@ class PlaidAccount::Investments::HoldingsProcessorTest < ActiveSupport::TestCase
     holding = account.holdings.find_by(security: securities(:aapl))
     assert_equal "EUR", holding.currency  # Should use account's currency
   end
+
+  test "stores the provider's position cost per share, and leaves a missing or zero cost unknown" do
+    costs = { "123" => 6000.0, "456" => nil, "789" => 0 }
+    securities_by_id = { "123" => securities(:aapl), "456" => securities(:msft), "789" => Security.create!(ticker: "NOCOST", offline: true) }
+    @plaid_account.update!(raw_holdings_payload: {
+      securities: [], transactions: [],
+      holdings: costs.map do |id, cost|
+        { "security_id" => id, "quantity" => 100, "institution_price" => 100, "cost_basis" => cost, "iso_currency_code" => "USD" }
+      end
+    })
+    securities_by_id.each do |id, security|
+      @security_resolver.expects(:resolve).with(plaid_security_id: id)
+        .returns(OpenStruct.new(security: security, cash_equivalent?: false, brokerage_cash?: false))
+    end
+
+    PlaidAccount::Investments::HoldingsProcessor.new(@plaid_account, security_resolver: @security_resolver).process
+
+    stored = Holding.where(account: @plaid_account.current_account, date: Date.current).index_by(&:security)
+    assert_equal [ 60, "provider" ], [ stored[securities_by_id["123"]].cost_basis, stored[securities_by_id["123"]].cost_basis_source ]
+    %w[456 789].each { |id| assert_nil stored[securities_by_id[id]].cost_basis_source }
+  end
 end

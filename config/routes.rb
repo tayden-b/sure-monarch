@@ -801,6 +801,7 @@ Rails.application.routes.draw do
         get :history
       end
       resources :insights, only: [ :index ]
+      resources :market_quotes, only: [ :index ]
       resources :push_subscriptions, only: [ :create, :destroy ]
       resource :family_settings, only: [ :show ], controller: :family_settings
       post :sync, to: "sync#create", as: :sync_job
