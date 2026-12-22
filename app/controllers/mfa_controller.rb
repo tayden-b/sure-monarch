@@ -49,7 +49,7 @@ class MfaController < ApplicationController
       redirect_to new_session_path, alert: t("sessions.create.account_deactivated")
     elsif @user&.verify_otp?(params[:code])
       if complete_mfa_sign_in(@user)
-        redirect_to root_path
+        redirect_to after_sign_in_path
       else
         redirect_to new_session_path, alert: t("sessions.create.account_deactivated")
       end
@@ -118,7 +118,7 @@ class MfaController < ApplicationController
       return render json: { error: t(".invalid_credential") }, status: :unprocessable_entity
     end
 
-    render json: { redirect_url: root_path }
+    render json: { redirect_url: after_sign_in_path }
   rescue WebAuthn::Error, ActionController::BadRequest, ActionController::ParameterMissing
     render json: { error: t(".invalid_credential") }, status: :unprocessable_entity
   end

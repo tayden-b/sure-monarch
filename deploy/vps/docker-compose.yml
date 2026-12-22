@@ -73,6 +73,8 @@ x-app-env: &app_env
   PLAID_REDIRECT_URI: ${PLAID_REDIRECT_URI:-}
   PLAID_WEBHOOK_URL: ${PLAID_WEBHOOK_URL:-}
   PLAID_EU_WEBHOOK_URL: ${PLAID_EU_WEBHOOK_URL:-}
+  # Repeat the daily account sync every N hours (a divisor of 24); empty = once a day
+  AUTO_SYNC_EVERY_HOURS: ${AUTO_SYNC_EVERY_HOURS:-}
   # --- Email (optional; empty = password reset emails disabled) ---
   SMTP_ADDRESS: ${SMTP_ADDRESS:-}
   SMTP_PORT: ${SMTP_PORT:-465}

@@ -86,6 +86,29 @@ class Api::V1::CashFlowsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "merchants ranks spending in the range and leaves out unshared accounts" do
+    date = Date.new(2024, 2, 1)
+    own = @user.family.accounts.create!(name: "Own", owner: @user, currency: "USD", balance: 0, accountable: Depository.new)
+    other = @user.family.users.where.not(id: @user.id).first!
+    excluded = @user.family.accounts.create!(name: "Read only share", owner: other, currency: "USD", balance: 0, accountable: Depository.new)
+    excluded.account_shares.create!(user: @user, permission: "read_only", include_in_finances: false)
+    small, big = %w[Small Big].map { |name| @user.family.merchants.create!(name: name, type: "FamilyMerchant") }
+    create_transaction(account: own, amount: 5, date: date, merchant: small)
+    create_transaction(account: own, amount: 20, date: date, merchant: big)
+    create_transaction(account: own, amount: 70, date: date - 1.month, merchant: small)
+    create_transaction(account: excluded, amount: 900, date: date, merchant: small)
+
+    get "/api/v1/cash_flow/merchants", params: { start_date: "2024-02-01", end_date: "2024-02-29" }, headers: api_headers(@auth)
+
+    assert_response :success
+    assert_equal [ [ "Big", 20.0 ], [ "Small", 5.0 ] ], response.parsed_body["merchants"].map { |row| [ row["name"], row["total"].to_f ] }
+  end
+
+  test "merchants rejects an invalid range" do
+    get "/api/v1/cash_flow/merchants", params: { start_date: "2024-02-02", end_date: "2024-02-01" }, headers: api_headers(@auth)
+    assert_response :unprocessable_entity
+  end
+
   test "a browser session cannot authenticate the API" do
     sign_in @user
     get "/api/v1/cash_flow", params: { view: "sankey" }

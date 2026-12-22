@@ -38,6 +38,13 @@
 		respond "ok" 200
 	}
 
+	# The separate Money interface (its own compose project on this network).
+	# Until that is running, /app answers 502 and nothing else changes.
+	@money path /app /app/*
+	handle @money {
+		reverse_proxy money-app:8080
+	}
+
 	handle {
 		reverse_proxy web:3000
 	}

@@ -4,7 +4,9 @@ json.id holding.id
 json.date holding.date
 json.qty holding.qty
 json.price Money.new(holding.price, holding.currency).format
+json.price_amount holding.price.to_s
 json.amount holding.amount_money.format
+json.amount_cents((holding.amount_money.amount * holding.amount_money.currency.minor_unit_conversion).round(0).to_i)
 json.currency holding.currency
 json.cost_basis_source holding.cost_basis_source
 

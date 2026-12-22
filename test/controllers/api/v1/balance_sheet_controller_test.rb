@@ -43,6 +43,29 @@ class Api::V1::BalanceSheetControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "history returns net worth for each day in the range" do
+    get "/api/v1/balance_sheet/history", params: { start_date: 6.days.ago.to_date.iso8601, end_date: Date.current.iso8601 }, headers: api_headers(@auth)
+
+    assert_response :success
+    body = response.parsed_body
+    assert_equal @family.currency, body["currency"]
+    assert_equal 7, body["values"].size
+    assert_equal Date.current.iso8601, body["values"].last["date"]
+    assert_match(/\A-?\d+(\.\d+)?\z/, body["values"].last["amount"])
+  end
+
+  test "history rejects missing, malformed and reversed ranges" do
+    [ {}, { start_date: "2024-01-01" }, { start_date: "2024-02-30", end_date: "2024-03-01" }, { start_date: "2024-03-02", end_date: "2024-03-01" } ].each do |query|
+      get "/api/v1/balance_sheet/history", params: query, headers: api_headers(@auth)
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test "history requires authentication" do
+    get "/api/v1/balance_sheet/history"
+    assert_response :unauthorized
+  end
+
   private
 
     def api_headers(auth)
