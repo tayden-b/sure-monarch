@@ -167,6 +167,18 @@ class IncomeStatement
     totals(transactions_scope: scope, date_range: period.date_range)
   end
 
+  # The transactions behind parts of the cash flow diagram, picked by the same
+  # rules as its totals. Categories match exactly; a parent does not bring its
+  # children, because the diagram can file those on the other side.
+  def cash_flow_transactions(period:, category_ids: [], uncategorized: false, invested: false)
+    scope = family.transactions.visible.excluding_pending.in_period(period)
+    options = { transactions_scope: scope, date_range: period.date_range, included_account_ids: included_account_ids, account_flag: account_flag }
+
+    ids = Totals.new(family, **options).transaction_ids(category_ids: category_ids, uncategorized: uncategorized)
+    ids += InvestedFlows.new(family, **options).transaction_ids if invested && investments_as_savings?
+    family.transactions.where(id: ids.uniq)
+  end
+
   # "Invested" for a period: money that moved into investment accounts
   # (kind investment_contribution outflows, including provider-booked
   # Contribution/Buy activity) minus money that came back out

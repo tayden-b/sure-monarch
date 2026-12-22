@@ -32,6 +32,7 @@ class PlaidAccount::Investments::HoldingsProcessor
         currency: plaid_holding["iso_currency_code"] || account.currency,
         date: holding_date,
         price: price_bd,
+        cost_basis: cost_per_share(plaid_holding, quantity_bd),
         account_provider_id: plaid_account.account_provider&.id,
         source: "plaid",
         delete_future_holdings: false  # Plaid doesn't allow holdings deletion
@@ -52,6 +53,14 @@ class PlaidAccount::Investments::HoldingsProcessor
 
     def holdings
       plaid_account.raw_holdings_payload&.[]("holdings") || []
+    end
+
+    # Plaid reports what the whole position cost; holdings store it per share.
+    def cost_per_share(plaid_holding, quantity)
+      total_cost = parse_decimal(plaid_holding["cost_basis"])
+      return if total_cost.nil? || !total_cost.positive? || !quantity.positive?
+
+      total_cost / quantity
     end
 
     def parse_decimal(value)

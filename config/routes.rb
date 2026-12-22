@@ -796,11 +796,13 @@ Rails.application.routes.draw do
       resource :usage, only: [ :show ], controller: :usage
       resource :cash_flow, only: [ :show ], controller: :cash_flows do
         get :merchants
+        get :transactions
       end
       resource :balance_sheet, only: [ :show ], controller: :balance_sheet do
         get :history
       end
       resources :insights, only: [ :index ]
+      resources :market_quotes, only: [ :index ]
       resources :push_subscriptions, only: [ :create, :destroy ]
       resource :family_settings, only: [ :show ], controller: :family_settings
       post :sync, to: "sync#create", as: :sync_job

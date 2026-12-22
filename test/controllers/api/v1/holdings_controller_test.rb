@@ -67,6 +67,16 @@ class Api::V1::HoldingsControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes holding_ids, @private_holding.id
   end
 
+  test "gives the cost per share only when its source is recorded" do
+    get api_v1_holding_url(@holding), headers: api_headers(@api_key)
+    assert_nil response.parsed_body["cost_basis_amount"]
+    assert_equal "standard", response.parsed_body.dig("security", "kind")
+
+    @holding.update!(cost_basis: BigDecimal("123.4567"), cost_basis_source: "provider")
+    get api_v1_holding_url(@holding), headers: api_headers(@api_key)
+    assert_equal "123.4567", response.parsed_body["cost_basis_amount"]
+  end
+
   test "shows an accessible holding" do
     get api_v1_holding_url(@holding), headers: api_headers(@api_key)
 

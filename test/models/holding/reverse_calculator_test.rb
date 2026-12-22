@@ -229,7 +229,7 @@ class Holding::ReverseCalculatorTest < ActiveSupport::TestCase
     sell_date = 5.days.ago.to_date
 
     calc = calculator_with_trades(security) do
-      create_trade(security, account: @account, qty: 10,  price: 100, date: buy_date)
+      create_trade(security, account: @account, qty: 15,  price: 100, date: buy_date)
       create_trade(security, account: @account, qty: -5,  price: 120, date: sell_date)
     end
 
@@ -323,6 +323,26 @@ class Holding::ReverseCalculatorTest < ActiveSupport::TestCase
 
     assert_nil cost_basis_for(calc, security, rebuy_date)
     assert_nil cost_basis_for(calc, security, Date.current)
+  end
+
+  # The snapshot is 10 but only 4 were bought in the imported history, so what the
+  # other 6 cost is unknown. $100 a share would be the price of 4 stated for all 10.
+  test "cost_basis_for is unknown when shares predate the imported trades" do
+    security = Security.create!(ticker: "TST", name: "Test")
+    calc = calculator_with_trades(security) do
+      create_trade(security, account: @account, qty: 4, price: 100, date: 5.days.ago.to_date)
+    end
+
+    assert_nil cost_basis_for(calc, security, Date.current)
+  end
+
+  test "cost_basis_for tolerates provider rounding in the quantity held" do
+    security = Security.create!(ticker: "TST", name: "Test")
+    calc = calculator_with_trades(security) do
+      create_trade(security, account: @account, qty: 9.995, price: 100, date: 5.days.ago.to_date)
+    end
+
+    assert_in_delta 100.0, cost_basis_for(calc, security, Date.current).to_f, 1e-6
   end
 
   # A gapped import can record more net buys than the current snapshot, so the

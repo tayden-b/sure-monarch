@@ -46,6 +46,15 @@ class IncomeStatement::InvestedFlows
     )
   end
 
+  # Ids of the transactions `call` adds up.
+  def transaction_ids
+    return [] if @included_account_ids&.empty?
+
+    ActiveRecord::Base.connection.select_values(
+      ActiveRecord::Base.sanitize_sql_array([ "SELECT t.id #{counted_transactions_sql}", sql_params ])
+    )
+  end
+
   private
     def zero_result
       Result.new(contributions: 0, withdrawals: 0, net: 0, currency: @family.currency)
@@ -61,20 +70,27 @@ class IncomeStatement::InvestedFlows
             COALESCE(SUM(
               CASE WHEN t.kind = 'investment_contribution' THEN 0 WHEN #{withdrawal_condition_sql} THEN #{abs_amount_sql} ELSE 0 END
             ), 0) AS withdrawals
-          FROM (#{@transactions_scope.to_sql}) t
-          #{entries_join_sql("t")}
-          #{accounts_join_sql}
-          #{exchange_rates_join_sql}
-          WHERE a.family_id = :family_id
-            AND a.status IN ('draft', 'active')
-            AND ae.excluded = false
-            AND a.#{account_flag_column} = false
-            #{exclude_tax_advantaged_sql}
-            #{include_finance_accounts_sql}
-            AND (t.kind = 'investment_contribution' OR #{withdrawal_condition_sql});
+          #{counted_transactions_sql};
         SQL
         sql_params
       ])
+    end
+
+    # The contributions and withdrawals that count, before adding them up.
+    def counted_transactions_sql
+      <<~SQL
+        FROM (#{@transactions_scope.to_sql}) t
+        #{entries_join_sql("t")}
+        #{accounts_join_sql}
+        #{exchange_rates_join_sql}
+        WHERE a.family_id = :family_id
+          AND a.status IN ('draft', 'active')
+          AND ae.excluded = false
+          AND a.#{account_flag_column} = false
+          #{exclude_tax_advantaged_sql}
+          #{include_finance_accounts_sql}
+          AND (t.kind = 'investment_contribution' OR #{withdrawal_condition_sql})
+      SQL
     end
 
     # Entry amount in family currency, magnitude only — contribution outflows

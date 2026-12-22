@@ -1,6 +1,9 @@
 class Holding::ReverseCalculator
   include Holding::TradeCalculatorHelpers
 
+  # Rounding in provider quantities is not an opening position.
+  OPENING_QTY_TOLERANCE = BigDecimal("0.001")
+
   attr_reader :account, :portfolio_snapshot
 
   def initialize(account, portfolio_snapshot:, security_ids: nil)
@@ -105,6 +108,16 @@ class Holding::ReverseCalculator
       snapshot = portfolio_snapshot.to_h
       positions = Hash.new(0)
       net_qty.each_key { |security_id| positions[security_id] = (snapshot[security_id] || 0) - net_qty[security_id] }
+
+      # Shares held before the first imported trade cost an amount nothing here
+      # knows. Averaging only the later purchases would state that average for
+      # all of them, so the basis stays unknown (and a provider's own figure can
+      # stand) until the position is sold out.
+      positions.each do |security_id, opening_qty|
+        next unless opening_qty > (snapshot[security_id] || 0).abs * OPENING_QTY_TOLERANCE
+
+        open_unknown_start[security_id] = account.start_date
+      end
 
       trades.each do |trade_entry|
         trade = trade_entry.entryable

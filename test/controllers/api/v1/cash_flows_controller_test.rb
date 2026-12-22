@@ -109,6 +109,69 @@ class Api::V1::CashFlowsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  test "transactions behind a part of the graph add up to it" do
+    date = Date.new(2024, 2, 1)
+    family = @user.family
+    own = family.accounts.create!(name: "Own", owner: @user, currency: "USD", balance: 0, accountable: Depository.new)
+    other = family.users.where.not(id: @user.id).first!
+    hidden = family.accounts.create!(name: "Read only share", owner: other, currency: "USD", balance: 0, accountable: Depository.new)
+    hidden.account_shares.create!(user: @user, permission: "read_only", include_in_finances: false)
+    parent = family.categories.create!(name: "Utilities")
+    child = family.categories.create!(name: "Power", parent: parent)
+    counted = [ create_transaction(account: own, amount: 50, date: date, category: parent), create_transaction(account: own, amount: -8, date: date, category: parent) ]
+    power = create_transaction(account: own, amount: 30, date: date, category: child)
+    loose = create_transaction(account: own, amount: 4, date: date)
+    create_transaction(account: own, amount: 70, date: date - 1.month, category: parent)
+    create_transaction(account: own, amount: 60, date: date, category: parent, kind: "one_time")
+    create_transaction(account: own, amount: 90, date: date, category: parent).update!(excluded: true)
+    create_transaction(account: hidden, amount: 900, date: date, category: parent)
+
+    assert_equal counted.map(&:entryable_id).sort, cash_flow_transaction_ids(parent.id)
+    assert_equal [ power.entryable_id ], cash_flow_transaction_ids(child.id)
+    assert_equal [ loose.entryable_id ], cash_flow_transaction_ids("uncategorized")
+
+    all = cash_flow_transaction_ids([ parent.id, child.id ].join(","))
+    get "/api/v1/cash_flow", params: { view: "sankey", start_date: "2024-02-01", end_date: "2024-02-29" }, headers: api_headers(@auth)
+    node = response.parsed_body.dig("sankey", "nodes").find { |n| n["id"] == "expense_#{parent.id}" }
+    assert_equal node["value"].to_d, Entry.where(entryable_id: all).sum(:amount)
+  end
+
+  test "transactions lists money moved into investments only when it is not spending" do
+    date = Date.new(2024, 2, 1)
+    own = @user.family.accounts.create!(name: "Own", owner: @user, currency: "USD", balance: 0, accountable: Depository.new)
+    contribution = create_transaction(account: own, amount: 500, date: date, kind: "investment_contribution")
+
+    @user.family.update!(investment_contributions_count_as_expenses: false)
+    assert_equal [ contribution.entryable_id ], cash_flow_transaction_ids("invested")
+    assert_empty cash_flow_transaction_ids("uncategorized")
+
+    @user.family.update!(investment_contributions_count_as_expenses: true)
+    assert_empty cash_flow_transaction_ids("invested")
+    assert_equal [ contribution.entryable_id ], cash_flow_transaction_ids("uncategorized")
+  end
+
+  test "transactions pages and rejects unknown parts" do
+    own = @user.family.accounts.create!(name: "Own", owner: @user, currency: "USD", balance: 0, accountable: Depository.new)
+    3.times { |i| create_transaction(account: own, amount: 1, date: Date.new(2024, 2, 1) + i) }
+    range = { start_date: "2024-02-01", end_date: "2024-02-29" }
+    get "/api/v1/cash_flow/transactions", params: range.merge(categories: "uncategorized", per_page: 2), headers: api_headers(@auth)
+    assert_response :success
+    assert_equal %w[2024-02-03 2024-02-02], response.parsed_body["transactions"].map { |t| t["date"] }
+    assert_equal [ 3, 2 ], response.parsed_body["pagination"].values_at("total_count", "total_pages")
+
+    [ nil, "", "everything", "uncategorized,nope" ].each do |categories|
+      get "/api/v1/cash_flow/transactions", params: range.merge(categories: categories), headers: api_headers(@auth)
+      assert_response :unprocessable_entity
+    end
+    get "/api/v1/cash_flow/transactions", params: { categories: "uncategorized" }, headers: api_headers(@auth)
+    assert_response :unprocessable_entity
+  end
+
+  test "another family's category finds nothing" do
+    foreign = families(:empty).categories.create!(name: "Theirs")
+    assert_empty cash_flow_transaction_ids(foreign.id)
+  end
+
   test "a browser session cannot authenticate the API" do
     sign_in @user
     get "/api/v1/cash_flow", params: { view: "sankey" }
@@ -128,6 +191,12 @@ class Api::V1::CashFlowsControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+    def cash_flow_transaction_ids(categories)
+      get "/api/v1/cash_flow/transactions", params: { start_date: "2024-02-01", end_date: "2024-02-29", categories: categories }, headers: api_headers(@auth)
+      assert_response :success
+      response.parsed_body["transactions"].map { |t| t["id"] }.sort
+    end
+
     def api_headers(auth)
       { "X-Api-Key" => auth.display_key }
     end

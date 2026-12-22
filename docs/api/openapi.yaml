@@ -3032,6 +3032,11 @@ components:
         cost_basis_source:
           type: string
           nullable: true
+        cost_basis_amount:
+          type: string
+          nullable: true
+          description: Cost per share in the holding currency. Null when no provider,
+            trade history or manual entry supports it
         account:
           "$ref": "#/components/schemas/Account"
         security:
@@ -3049,6 +3054,11 @@ components:
             name:
               type: string
               nullable: true
+            kind:
+              type: string
+              enum:
+              - standard
+              - cash
         avg_cost:
           type: string
           nullable: true
@@ -3070,6 +3080,59 @@ components:
             "$ref": "#/components/schemas/Holding"
         pagination:
           "$ref": "#/components/schemas/Pagination"
+    MarketQuote:
+      type: object
+      required:
+      - symbol
+      - name
+      - kind
+      - currency
+      - fetched_at
+      - closes
+      properties:
+        symbol:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - fund
+          - index
+          - stock
+        currency:
+          type: string
+          nullable: true
+        fetched_at:
+          type: string
+          format: date-time
+          nullable: true
+        closes:
+          type: array
+          description: Oldest first. Empty until prices have been fetched
+          items:
+            type: object
+            required:
+            - date
+            - price
+            properties:
+              date:
+                type: string
+                format: date
+              price:
+                type: string
+    MarketQuoteCollection:
+      type: object
+      required:
+      - source
+      - quotes
+      properties:
+        source:
+          type: string
+        quotes:
+          type: array
+          items:
+            "$ref": "#/components/schemas/MarketQuote"
     Security:
       type: object
       required:
@@ -5534,6 +5597,63 @@ paths:
                 anyOf:
                 - "$ref": "#/components/schemas/CashFlow"
                 - "$ref": "#/components/schemas/CashFlowGraph"
+        '422':
+          description: invalid query
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/cash_flow/transactions":
+    get:
+      summary: List the transactions behind parts of the Sankey graph
+      tags:
+      - Cash Flow
+      description: 'Selected by the same rules as the graph totals, newest first. Category
+        ids match exactly: a parent does not include its children.'
+      parameters:
+      - name: start_date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: end_date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: categories
+        in: query
+        required: true
+        description: Category ids, uncategorized or invested, separated by commas.
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: transactions returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TransactionCollection"
         '422':
           description: invalid query
           content:
@@ -8045,6 +8165,28 @@ paths:
                 "$ref": "#/components/schemas/InsightCollection"
         '403':
           description: preview features disabled
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/market_quotes":
+    get:
+      summary: List market quotes
+      tags:
+      - Market Quotes
+      description: Recent daily prices for a fixed watchlist of market benchmarks and
+        well-known stocks. Prices are refreshed in the background, never by this request.
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: market quotes returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/MarketQuoteCollection"
+        '401':
+          description: unauthorized
           content:
             application/json:
               schema:
